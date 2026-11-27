@@ -4,7 +4,6 @@ const router = express.Router();
 const userController = require('../controllers/user.controller');
 const { authenticateToken, checkRole } = require('../middlewares/auth.middleware');
 const ROLES = require('../utils/constants');
-const errorHandler = require('../middlewares/error.middleware');
 
 
 // RUTAS DE USUARIOS
@@ -43,10 +42,6 @@ router.get(
     checkRole([ROLES.ADMIN]),
     userController.getAllUsersByRolId
 );
-
-
-// MANEJO DE ERRORES
-router.use(errorHandler);
 
 
 module.exports = router;

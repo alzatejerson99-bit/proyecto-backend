@@ -1,9 +1,5 @@
 const jwt = require('jsonwebtoken');
-const dotenv = require('dotenv');
-
-dotenv.config();
-
-const SECRET_KEY = process.env.JWT_SECRET;
+const config = require('../config/env');
 
 
 // VERIFICAR EL TOKEN
@@ -17,11 +13,11 @@ const authenticateToken = (req, res, next) => {
         });
     }
 
-    jwt.verify(token, SECRET_KEY, (err, user) => {
+    jwt.verify(token, config.JWT_SECRET, (err, user) => {
 
         if (err) {
-            return res.status(403).json({
-                message: 'Token no válido'
+            return res.status(401).json({
+                message: 'Token no válido o expirado'
             });
         }
 

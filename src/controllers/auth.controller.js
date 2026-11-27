@@ -1,6 +1,6 @@
 const authService = require('../services/auth.service');
 
-exports.login = async (req, res) => {
+exports.login = async (req, res, next) => {
     try {
         const { email, password } = req.body;
 
@@ -12,8 +12,6 @@ exports.login = async (req, res) => {
         });
 
     } catch (err) {
-        res.status(500).json({
-            message: err.message
-        });
+        next(err);
     }
 };

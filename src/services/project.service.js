@@ -2,263 +2,236 @@ const Project = require('../models/project.model');
 const User = require('../models/user.model');
 const UserProject = require('../models/userProject.model');
 const ROLES = require('../utils/constants');
+const crearError = require('../utils/errores');
 
 
-// CREAR PROYECTO
-exports.createProject = async (data) => {
-    try {
-        const { nombre, descripcion, administrador_id } = data;
+// BUSCAR UN PROYECTO Y VERIFICAR QUE PERTENEZCA AL ADMINISTRADOR
+const getOwnProject = async (id, adminId) => {
 
-        // Buscar el administrador
-        const administrador = await User.findByPk(administrador_id);
+    const project = await Project.findByPk(id);
 
-        if (!administrador) {
-            throw new Error('Administrador no encontrado');
-        }
-
-        // Verificar que realmente tenga rol de administrador
-        if (administrador.rol_id !== ROLES.ADMIN) {
-            throw new Error('El usuario seleccionado no es administrador');
-        }
-
-        const project = await Project.create({
-            nombre,
-            descripcion,
-            administrador_id
-        });
-
-        return project;
-
-    } catch (err) {
-        throw new Error(`Error al crear el proyecto: ${err.message}`);
+    if (!project) {
+        throw crearError('Proyecto no encontrado', 404);
     }
+
+    if (project.administrador_id !== adminId) {
+        throw crearError('No tienes permiso para modificar este proyecto', 403);
+    }
+
+    return project;
 };
 
 
-// OBTENER TODOS LOS PROYECTOS
-exports.getAllProjects = async () => {
-    try {
-        const projects = await Project.findAll();
+// BUSCAR LOS PROYECTOS EN LOS QUE PARTICIPA UN USUARIO
+const getParticipantProjects = async (userId) => {
 
-        return projects;
+    const participaciones = await UserProject.findAll({
+        where: { usuario_id: userId }
+    });
 
-    } catch (err) {
-        throw new Error(`Error al obtener los proyectos: ${err.message}`);
+    const ids = participaciones.map(p => p.proyecto_id);
+
+    return Project.findAll({
+        where: { id: ids }
+    });
+};
+
+
+// CREAR PROYECTO
+exports.createProject = async (data, adminId) => {
+
+    const { nombre, descripcion } = data;
+
+    if (!nombre) {
+        throw crearError('El nombre del proyecto es obligatorio', 400);
     }
+
+    // El administrador del proyecto es quien hace la petición
+    const project = await Project.create({
+        nombre,
+        descripcion,
+        administrador_id: adminId
+    });
+
+    return project;
+};
+
+
+// OBTENER LOS PROYECTOS DEL USUARIO QUE HACE LA PETICIÓN
+exports.getAllProjects = async (user) => {
+
+    // El administrador ve los proyectos que administra
+    if (user.rol_id === ROLES.ADMIN) {
+        return Project.findAll({
+            where: { administrador_id: user.id }
+        });
+    }
+
+    // Un usuario normal ve solo los proyectos en los que participa
+    return getParticipantProjects(user.id);
 };
 
 
 // OBTENER LOS PROYECTOS DE UN USUARIO
-exports.getProjectsByUserId = async (userId) => {
-    try {
-        const user = await User.findByPk(userId);
+exports.getProjectsByUserId = async (userId, requester) => {
 
-        if (!user) {
-            throw new Error('Usuario no encontrado');
-        }
+    const user = await User.findByPk(userId);
 
-        // Buscar las participaciones del usuario
-        const participaciones = await UserProject.findAll({
-            where: { usuario_id: userId }
-        });
-
-        const projects = [];
-
-        // Buscar cada proyecto en el que participa
-        for (const participacion of participaciones) {
-
-            const project = await Project.findByPk(
-                participacion.proyecto_id
-            );
-
-            if (project) {
-                projects.push(project);
-            }
-        }
-
-        return projects;
-
-    } catch (err) {
-        throw new Error(`Error al obtener los proyectos del usuario: ${err.message}`);
+    if (!user) {
+        throw crearError('Usuario no encontrado', 404);
     }
-};
 
+    // Solo se permite consultar los propios proyectos
+    // o los de un usuario que el administrador tiene a cargo
+    const isOwnUser = user.id === requester.id;
+    const isMyUser = requester.rol_id === ROLES.ADMIN && user.administrador_id === requester.id;
 
-// ASIGNAR UN USUARIO A UN PROYECTO
-exports.assignUsersToProject = async (data) => {
-    try {
-        const { usuario_id, proyecto_id } = data;
-
-        const user = await User.findByPk(usuario_id);
-
-        if (!user) {
-            throw new Error('Usuario no encontrado');
-        }
-
-        const project = await Project.findByPk(proyecto_id);
-
-        if (!project) {
-            throw new Error('Proyecto no encontrado');
-        }
-
-        // Verificar que el usuario no esté ya asignado
-        const userProjectExists = await UserProject.findOne({
-            where: {
-                usuario_id,
-                proyecto_id
-            }
-        });
-
-        if (userProjectExists) {
-            throw new Error('El usuario ya está asignado a este proyecto');
-        }
-
-        const userProject = await UserProject.create({
-            usuario_id,
-            proyecto_id
-        });
-
-        return userProject;
-
-    } catch (err) {
-        throw new Error(`Error al asignar el usuario al proyecto: ${err.message}`);
+    if (!isOwnUser && !isMyUser) {
+        throw crearError('No tienes permiso para ver los proyectos de este usuario', 403);
     }
-};
 
-
-// QUITAR UN USUARIO DE UN PROYECTO
-exports.removeUserFromProject = async (data) => {
-    try {
-        const { usuario_id, proyecto_id } = data;
-
-        const userProject = await UserProject.findOne({
-            where: {
-                usuario_id,
-                proyecto_id
-            }
-        });
-
-        if (!userProject) {
-            throw new Error('El usuario no está asignado a este proyecto');
-        }
-
-        await userProject.destroy();
-
-        return {
-            message: 'Usuario eliminado del proyecto correctamente'
-        };
-
-    } catch (err) {
-        throw new Error(`Error al eliminar el usuario del proyecto: ${err.message}`);
-    }
-};
-
-
-// ACTUALIZAR PROYECTO
-exports.updateProject = async (data) => {
-    try {
-        const {
-            id,
-            nombre,
-            descripcion,
-            administrador_id
-        } = data;
-
-        const project = await Project.findByPk(id);
-
-        if (!project) {
-            throw new Error('Proyecto no encontrado');
-        }
-
-        // Si se cambia el administrador, verificar que exista
-        if (administrador_id) {
-
-            const administrador = await User.findByPk(administrador_id);
-
-            if (!administrador) {
-                throw new Error('Administrador no encontrado');
-            }
-
-            if (administrador.rol_id !== ROLES.ADMIN) {
-                throw new Error('El usuario seleccionado no es administrador');
-            }
-        }
-
-        project.nombre = nombre;
-        project.descripcion = descripcion;
-        project.administrador_id = administrador_id;
-
-        await project.save();
-
-        return project;
-
-    } catch (err) {
-        throw new Error(`Error al actualizar el proyecto: ${err.message}`);
-    }
-};
-
-
-// ELIMINAR PROYECTO
-exports.deleteProject = async (id) => {
-    try {
-        const project = await Project.findByPk(id);
-
-        if (!project) {
-            throw new Error('Proyecto no encontrado');
-        }
-
-        // Eliminar primero las relaciones usuario-proyecto
-        await UserProject.destroy({
-            where: { proyecto_id: id }
-        });
-
-        await project.destroy();
-
-        return {
-            message: 'Proyecto eliminado correctamente'
-        };
-
-    } catch (err) {
-        throw new Error(`Error al eliminar el proyecto: ${err.message}`);
-    }
+    return getParticipantProjects(user.id);
 };
 
 
 // OBTENER UN PROYECTO POR ID
 exports.getProjectById = async (id, userId) => {
-    try {
-        const project = await Project.findByPk(id);
 
-        if (!project) {
-            throw new Error('Proyecto no encontrado');
-        }
+    const project = await Project.findByPk(id);
 
-        const user = await User.findByPk(userId);
-
-        if (!user) {
-            throw new Error('Usuario no encontrado');
-        }
-
-        // Si es el administrador responsable del proyecto puede verlo
-        if (project.administrador_id === userId) {
-            return project;
-        }
-
-        // Si no es administrador, verificar si participa en el proyecto
-        const userProject = await UserProject.findOne({
-            where: {
-                usuario_id: userId,
-                proyecto_id: id
-            }
-        });
-
-        if (!userProject) {
-            throw new Error('No tienes acceso a este proyecto');
-        }
-
-        return project;
-
-    } catch (err) {
-        throw new Error(`Error al obtener el proyecto: ${err.message}`);
+    if (!project) {
+        throw crearError('Proyecto no encontrado', 404);
     }
+
+    // Si es el administrador responsable del proyecto puede verlo
+    if (project.administrador_id === userId) {
+        return project;
+    }
+
+    // Si no es el administrador, verificar si participa en el proyecto
+    const userProject = await UserProject.findOne({
+        where: {
+            usuario_id: userId,
+            proyecto_id: id
+        }
+    });
+
+    if (!userProject) {
+        throw crearError('No tienes acceso a este proyecto', 403);
+    }
+
+    return project;
+};
+
+
+// ASIGNAR UN USUARIO A UN PROYECTO
+exports.assignUsersToProject = async (data, adminId) => {
+
+    const { usuario_id, proyecto_id } = data;
+
+    if (!usuario_id || !proyecto_id) {
+        throw crearError('El usuario_id y el proyecto_id son obligatorios', 400);
+    }
+
+    await getOwnProject(proyecto_id, adminId);
+
+    const user = await User.findByPk(usuario_id);
+
+    if (!user) {
+        throw crearError('Usuario no encontrado', 404);
+    }
+
+    // Solo se pueden asignar usuarios que el administrador tiene a cargo
+    if (user.administrador_id !== adminId) {
+        throw crearError('Solo puedes asignar usuarios que tú administras', 403);
+    }
+
+    // Verificar que el usuario no esté ya asignado
+    const userProjectExists = await UserProject.findOne({
+        where: {
+            usuario_id,
+            proyecto_id
+        }
+    });
+
+    if (userProjectExists) {
+        throw crearError('El usuario ya está asignado a este proyecto', 409);
+    }
+
+    const userProject = await UserProject.create({
+        usuario_id,
+        proyecto_id
+    });
+
+    return userProject;
+};
+
+
+// QUITAR UN USUARIO DE UN PROYECTO
+exports.removeUserFromProject = async (data, adminId) => {
+
+    const { usuario_id, proyecto_id } = data;
+
+    if (!usuario_id || !proyecto_id) {
+        throw crearError('El usuario_id y el proyecto_id son obligatorios', 400);
+    }
+
+    await getOwnProject(proyecto_id, adminId);
+
+    const userProject = await UserProject.findOne({
+        where: {
+            usuario_id,
+            proyecto_id
+        }
+    });
+
+    if (!userProject) {
+        throw crearError('El usuario no está asignado a este proyecto', 404);
+    }
+
+    await userProject.destroy();
+
+    return {
+        message: 'Usuario eliminado del proyecto correctamente'
+    };
+};
+
+
+// ACTUALIZAR PROYECTO
+exports.updateProject = async (id, data, adminId) => {
+
+    const { nombre, descripcion } = data;
+
+    const project = await getOwnProject(id, adminId);
+
+    // Solo se cambian los datos que se envían
+    if (nombre !== undefined) {
+        project.nombre = nombre;
+    }
+
+    if (descripcion !== undefined) {
+        project.descripcion = descripcion;
+    }
+
+    await project.save();
+
+    return project;
+};
+
+
+// ELIMINAR PROYECTO
+exports.deleteProject = async (id, adminId) => {
+
+    const project = await getOwnProject(id, adminId);
+
+    // Eliminar primero las relaciones usuario-proyecto
+    await UserProject.destroy({
+        where: { proyecto_id: id }
+    });
+
+    await project.destroy();
+
+    return {
+        message: 'Proyecto eliminado correctamente'
+    };
 };

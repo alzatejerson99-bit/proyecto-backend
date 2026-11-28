@@ -2,14 +2,13 @@ const userService = require('../services/user.service');
 
 
 // CREAR USUARIO
-exports.createUser = async (req, res) => {
+exports.createUser = async (req, res, next) => {
     try {
         const {
             nombre,
             email,
             password,
-            rol_id,
-            administrador_id
+            rol_id
         } = req.body;
 
         const newUser = await userService.createUser(
@@ -17,7 +16,7 @@ exports.createUser = async (req, res) => {
             email,
             password,
             rol_id,
-            administrador_id
+            req.user.id
         );
 
         res.status(201).json({
@@ -26,34 +25,28 @@ exports.createUser = async (req, res) => {
         });
 
     } catch (err) {
-        res.status(500).json({
-            message: err.message
-        });
+        next(err);
     }
 };
 
 
 // ACTUALIZAR USUARIO
-exports.updateUser = async (req, res) => {
+exports.updateUser = async (req, res, next) => {
     try {
         const { id } = req.params;
 
         const {
             nombre,
             email,
-            rol_id,
-            administrador_id
+            rol_id
         } = req.body;
-
-        const admin_from_token = req.user.id;
 
         const user = await userService.updateUser(
             id,
             nombre,
             email,
             rol_id,
-            administrador_id,
-            admin_from_token
+            req.user.id
         );
 
         res.status(200).json({
@@ -62,67 +55,54 @@ exports.updateUser = async (req, res) => {
         });
 
     } catch (err) {
-        res.status(500).json({
-            message: err.message
-        });
+        next(err);
     }
 };
 
 
 // OBTENER USUARIOS DEL ADMINISTRADOR
-exports.getAllUsersByAdministradorId = async (req, res) => {
+exports.getAllUsersByAdministradorId = async (req, res, next) => {
     try {
-        const admin_from_token = req.user.id;
         const { email } = req.query;
 
         const users = await userService.getAllUsersByAdministradorId(
-            admin_from_token,
+            req.user.id,
             email
         );
 
         res.status(200).json(users);
 
     } catch (err) {
-        res.status(500).json({
-            message: err.message
-        });
+        next(err);
     }
 };
 
 
 // ELIMINAR USUARIO
-exports.deleteUser = async (req, res) => {
+exports.deleteUser = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const admin_from_token = req.user.id;
 
-        const result = await userService.deleteUser(
-            id,
-            admin_from_token
-        );
+        const result = await userService.deleteUser(id, req.user.id);
 
         res.status(200).json(result);
 
     } catch (err) {
-        res.status(500).json({
-            message: err.message
-        });
+        next(err);
     }
 };
 
 
 // OBTENER USUARIOS POR ROL
-exports.getAllUsersByRolId = async (req, res) => {
+exports.getAllUsersByRolId = async (req, res, next) => {
     try {
         const { id } = req.params;
 
-        const users = await userService.getAllUsersByRolId(id);
+        const users = await userService.getAllUsersByRolId(id, req.user.id);
 
         res.status(200).json(users);
 
     } catch (err) {
-        res.status(500).json({
-            message: err.message
-        });
+        next(err);
     }
 };

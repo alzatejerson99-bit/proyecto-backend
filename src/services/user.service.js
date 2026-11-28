@@ -1,115 +1,132 @@
 const User = require('../models/user.model');
+const UserProject = require('../models/userProject.model');
 const bcrypt = require('bcryptjs');
+const crearError = require('../utils/errores');
 
 
-exports.createUser = async (nombre, email, password, rol_id, administrador_id) => {
-    try {
-        const userExists = await User.findOne({ where: { email } });
-
-        if (userExists) {
-            throw new Error('El usuario ya existe');
-        }
-
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        const newUser = await User.create({
-            nombre,
-            email,
-            password: hashedPassword,
-            rol_id,
-            administrador_id
-        });
-
-        return newUser;
-
-    } catch (err) {
-        throw new Error(`Error al crear el usuario: ${err.message}`);
-    }
-};
-
-exports.updateUser = async (id, nombre, email, rol_id, administrador_id, admin_from_token) => {
-    try {
-
-        const user = await User.findByPk(id);
-
-        if (!user) {
-            throw new Error('Usuario no encontrado');
-        }
-
-        if (user.administrador_id !== admin_from_token) {
-            throw new Error('No tienes permiso para actualizar este usuario');
-        }
-
-        // Verificar si el nuevo email ya está siendo utilizado
-        if (email && email !== user.email) {
-
-            const userExists = await User.findOne({
-                where: { email }
-            });
-
-            if (userExists) {
-                throw new Error('El email ya está en uso');
-            }
-        }
-
-        await user.update({
-            nombre,
-            email,
-            rol_id,
-            administrador_id
-        });
-
-        return user;
-
-    } catch (error) {
-        throw new Error(`Error al actualizar el usuario: ${error.message}`);
-    }
-};
-
-exports.getAllUsersByAdministradorId = async (administrador_id, email) => {
-    try {
-
-        const whereClause = { administrador_id };
-
-        if (email) {
-            whereClause.email = email;
-        }
-
-        const users = await User.findAll({
-            where: whereClause,
-            attributes: { exclude: ['password'] }
-        });
-
-        return users;
-
-    } catch (err) {
-        throw new Error(`Error al obtener los usuarios: ${err.message}`);
-    }
+// QUITAR LA CONTRASEÑA ANTES DE ENVIAR EL USUARIO
+const withoutPassword = (user) => {
+    const { password, ...data } = user.toJSON();
+    return data;
 };
 
 
-exports.deleteUser = async (id, admin_from_token) => {
+// BUSCAR UN USUARIO Y VERIFICAR QUE PERTENEZCA AL ADMINISTRADOR
+const getOwnUser = async (id, adminId) => {
 
     const user = await User.findByPk(id);
 
     if (!user) {
-        throw new Error("Usuario no encontrado");
+        throw crearError('Usuario no encontrado', 404);
     }
 
-    if (user.administrador_id !== admin_from_token) {
-        throw new Error("No tienes permiso para eliminar este usuario");
+    if (user.administrador_id !== adminId) {
+        throw crearError('No tienes permiso para modificar este usuario', 403);
     }
 
-    await user.destroy();
-
-    return { message: "Usuario eliminado correctamente" };
+    return user;
 };
 
 
-exports.getAllUsersByRolId = async (rol_id) => {
+// CREAR USUARIO
+exports.createUser = async (nombre, email, password, rol_id, adminId) => {
+
+    if (!nombre || !email || !password || !rol_id) {
+        throw crearError('El nombre, email, password y rol_id son obligatorios', 400);
+    }
+
+    const userExists = await User.findOne({ where: { email } });
+
+    if (userExists) {
+        throw crearError('El email ya está registrado', 409);
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // El administrador del nuevo usuario es quien lo crea
+    const newUser = await User.create({
+        nombre,
+        email,
+        password: hashedPassword,
+        rol_id,
+        administrador_id: adminId
+    });
+
+    return withoutPassword(newUser);
+};
+
+
+// ACTUALIZAR USUARIO
+exports.updateUser = async (id, nombre, email, rol_id, adminId) => {
+
+    const user = await getOwnUser(id, adminId);
+
+    // Verificar si el nuevo email ya está siendo utilizado
+    if (email && email !== user.email) {
+
+        const userExists = await User.findOne({
+            where: { email }
+        });
+
+        if (userExists) {
+            throw crearError('El email ya está en uso', 409);
+        }
+    }
+
+    // Solo se cambian los datos que se envían
+    await user.update({
+        nombre: nombre ?? user.nombre,
+        email: email ?? user.email,
+        rol_id: rol_id ?? user.rol_id
+    });
+
+    return withoutPassword(user);
+};
+
+
+// OBTENER LOS USUARIOS DEL ADMINISTRADOR
+exports.getAllUsersByAdministradorId = async (adminId, email) => {
+
+    const whereClause = { administrador_id: adminId };
+
+    if (email) {
+        whereClause.email = email;
+    }
 
     const users = await User.findAll({
-        where: { rol_id }
+        where: whereClause,
+        attributes: { exclude: ['password'] }
+    });
+
+    return users;
+};
+
+
+// ELIMINAR USUARIO
+exports.deleteUser = async (id, adminId) => {
+
+    const user = await getOwnUser(id, adminId);
+
+    // Quitar primero al usuario de los proyectos donde participa
+    await UserProject.destroy({
+        where: { usuario_id: id }
+    });
+
+    await user.destroy();
+
+    return { message: 'Usuario eliminado correctamente' };
+};
+
+
+// OBTENER LOS USUARIOS DEL ADMINISTRADOR POR ROL
+exports.getAllUsersByRolId = async (rol_id, adminId) => {
+
+    const users = await User.findAll({
+        where: {
+            rol_id,
+            administrador_id: adminId
+        },
+        attributes: { exclude: ['password'] }
     });
 
     return users;

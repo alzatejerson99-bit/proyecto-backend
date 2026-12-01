@@ -2,7 +2,7 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const config = require('../config/env');
 const User = require('../models/user.model');
-const RolesPermisos = require('../models/RolesPermisos.model');
+const RolesPermisos = require('../models/rolesPermisos.model');
 const crearError = require('../utils/errores');
 
 

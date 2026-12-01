@@ -2,10 +2,6 @@ const app = require('./app');
 const sequelize = require('./config/db');
 const config = require('./config/env');
 
-// Cargar modelos y relaciones
-require('./models/associations');
-require('./models/RolesPermisos.model');
-
 const PORT = config.PORT || 3000;
 
 

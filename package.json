@@ -1,8 +1,8 @@
 {
   "name": "proyecto-backend",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "API REST para la gestión de usuarios y proyectos",
+  "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js"

@@ -12,16 +12,15 @@ Backend de la materia Programación Web (UTP). Es una API REST para administrar 
 
 ## Estructura
 
-```
-src/
-├── config/        conexión a la base de datos y variables de entorno
-├── controllers/   reciben la petición y envían la respuesta
-├── services/      lógica del negocio y consultas a la base de datos
-├── models/        modelos de Sequelize
-├── routes/        rutas de la API
-├── middlewares/   validación del token, roles y manejo de errores
-└── utils/         constantes y funciones de apoyo
-```
+El código está dentro de la carpeta `src`:
+
+- `config`: conexión a la base de datos y variables de entorno.
+- `controllers`: reciben la petición y envían la respuesta.
+- `services`: lógica del proyecto y consultas a la base de datos.
+- `models`: modelos de Sequelize y sus relaciones.
+- `routes`: rutas de la API.
+- `middlewares`: validación del token, roles, permisos y manejo de errores.
+- `utils`: constantes y funciones de apoyo.
 
 ## Cómo ejecutarlo
 
@@ -50,26 +49,30 @@ Todas las rutas, menos el login, necesitan el token en el header: `Authorization
 
 ### Usuarios (solo administrador)
 
-| Método | Ruta | Descripción |
-|---|---|---|
-| POST | `/users/create` | Crea un usuario a cargo del administrador |
-| GET | `/users` | Lista los usuarios del administrador (se puede filtrar con `?email=`) |
-| GET | `/users/rol/:id` | Lista los usuarios del administrador según el rol |
-| PUT | `/users/update/:id` | Actualiza un usuario |
-| DELETE | `/users/delete/:id` | Elimina un usuario |
+| Método | Ruta | Permiso | Descripción |
+|---|---|---|---|
+| POST | `/users/create` | Crear | Crea un usuario a cargo del administrador |
+| GET | `/users` | Visualizar | Lista los usuarios del administrador (se puede filtrar con `?email=`) |
+| GET | `/users/rol/:id` | Visualizar | Lista los usuarios del administrador según el rol |
+| PUT | `/users/update/:id` | Actualizar | Actualiza un usuario |
+| DELETE | `/users/delete/:id` | Eliminar | Elimina un usuario |
 
 ### Proyectos
 
-| Método | Ruta | Quién | Descripción |
+| Método | Ruta | Permiso | Descripción |
 |---|---|---|---|
-| POST | `/projects/create` | Administrador | Crea un proyecto |
-| GET | `/projects` | Todos | El administrador ve sus proyectos y el usuario ve en los que participa |
-| GET | `/projects/:id` | Todos | Ver un proyecto (solo si lo administra o participa en él) |
-| GET | `/projects/user/:userId` | Todos | Proyectos de un usuario (los propios o los de un usuario a cargo) |
-| PUT | `/projects/update/:id` | Administrador | Actualiza un proyecto propio |
-| DELETE | `/projects/delete/:id` | Administrador | Elimina un proyecto propio |
-| POST | `/projects/assign` | Administrador | Asigna un usuario a un proyecto |
-| DELETE | `/projects/remove-user` | Administrador | Quita un usuario de un proyecto |
+| POST | `/projects/create` | Crear | Crea un proyecto |
+| GET | `/projects` | Visualizar | El administrador ve sus proyectos y el usuario ve en los que participa |
+| GET | `/projects/:id` | Visualizar | Ver un proyecto (solo si lo administra o participa en él) |
+| GET | `/projects/user/:userId` | Visualizar | Proyectos de un usuario (los propios o los de un usuario a cargo) |
+| PUT | `/projects/update/:id` | Actualizar | Actualiza un proyecto propio |
+| DELETE | `/projects/delete/:id` | Eliminar | Elimina un proyecto propio |
+| POST | `/projects/assign` | Actualizar | Asigna un usuario a un proyecto propio |
+| DELETE | `/projects/remove-user` | Actualizar | Quita un usuario de un proyecto propio |
+
+## Roles y permisos
+
+Los permisos de cada rol están en la tabla `roles_permisos` y se guardan en el token al iniciar sesión. El administrador tiene todos los permisos (crear, visualizar, actualizar y eliminar) y el usuario solo puede visualizar. Si se cambian los permisos en la base de datos, se aplican cuando el usuario vuelve a iniciar sesión. La gestión de usuarios solo la puede hacer el administrador.
 
 ## Seguridad y reglas
 
@@ -77,16 +80,8 @@ Todas las rutas, menos el login, necesitan el token en el header: `Authorization
 - Cada administrador solo puede ver y modificar sus propios usuarios y proyectos.
 - El administrador de un proyecto o de un usuario nuevo se toma del token, no de los datos enviados.
 - El login responde con el mismo mensaje si el correo o la contraseña son incorrectos.
+- Al eliminar un proyecto o un usuario, la base de datos borra en cascada sus asignaciones en `usuarios_proyectos`.
 
 ## Respuestas HTTP
 
-| Código | Cuándo se usa |
-|---|---|
-| 200 | La petición se realizó correctamente |
-| 201 | Se creó un registro |
-| 400 | Faltan datos o tienen un formato incorrecto |
-| 401 | No se envió el token, el token no es válido o las credenciales son incorrectas |
-| 403 | El usuario no tiene permiso para esa acción |
-| 404 | El registro o la ruta no existe |
-| 409 | El registro ya existe (por ejemplo, un email repetido) |
-| 500 | Error interno del servidor |
+La API responde 200 cuando todo sale bien y 201 cuando se crea un registro. Si faltan datos o tienen un formato incorrecto responde 400, si no hay token o las credenciales son incorrectas responde 401, si el usuario no tiene permiso responde 403, si algo no existe responde 404 y si el registro ya existe (por ejemplo un email repetido) responde 409.

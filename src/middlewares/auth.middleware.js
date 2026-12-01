@@ -46,7 +46,27 @@ const checkRole = (roles) => {
 };
 
 
+// VERIFICAR QUE EL ROL DEL USUARIO TENGA EL PERMISO
+// Los permisos vienen de la tabla roles_permisos y se guardan en el token al iniciar sesión
+const checkPermission = (permiso) => {
+
+    return (req, res, next) => {
+
+        const { permisos = [] } = req.user;
+
+        if (!permisos.includes(permiso)) {
+            return res.status(403).json({
+                message: 'Acceso denegado, tu rol no tiene permiso para realizar esta acción'
+            });
+        }
+
+        next();
+    };
+};
+
+
 module.exports = {
     authenticateToken,
-    checkRole
+    checkRole,
+    checkPermission
 };

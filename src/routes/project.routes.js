@@ -2,23 +2,24 @@ const express = require('express');
 const router = express.Router();
 
 const projectController = require('../controllers/project.controller');
-const { authenticateToken, checkRole } = require('../middlewares/auth.middleware');
-const ROLES = require('../utils/constants');
+const { authenticateToken, checkPermission } = require('../middlewares/auth.middleware');
+const { PERMISOS } = require('../utils/constants');
 
 
 // CREAR PROYECTO
 router.post(
     '/projects/create',
     authenticateToken,
-    checkRole([ROLES.ADMIN]),
+    checkPermission(PERMISOS.CREAR),
     projectController.createProject
 );
 
 
-// OBTENER TODOS LOS PROYECTOS
+// OBTENER LOS PROYECTOS DEL USUARIO
 router.get(
     '/projects',
     authenticateToken,
+    checkPermission(PERMISOS.VISUALIZAR),
     projectController.getAllProjects
 );
 
@@ -27,6 +28,7 @@ router.get(
 router.get(
     '/projects/user/:userId',
     authenticateToken,
+    checkPermission(PERMISOS.VISUALIZAR),
     projectController.getProjectsByUserId
 );
 
@@ -35,6 +37,7 @@ router.get(
 router.get(
     '/projects/:id',
     authenticateToken,
+    checkPermission(PERMISOS.VISUALIZAR),
     projectController.getProjectById
 );
 
@@ -43,7 +46,7 @@ router.get(
 router.post(
     '/projects/assign',
     authenticateToken,
-    checkRole([ROLES.ADMIN]),
+    checkPermission(PERMISOS.ACTUALIZAR),
     projectController.assignUsersToProject
 );
 
@@ -52,7 +55,7 @@ router.post(
 router.delete(
     '/projects/remove-user',
     authenticateToken,
-    checkRole([ROLES.ADMIN]),
+    checkPermission(PERMISOS.ACTUALIZAR),
     projectController.removeUserFromProject
 );
 
@@ -61,7 +64,7 @@ router.delete(
 router.put(
     '/projects/update/:id',
     authenticateToken,
-    checkRole([ROLES.ADMIN]),
+    checkPermission(PERMISOS.ACTUALIZAR),
     projectController.updateProject
 );
 
@@ -70,7 +73,7 @@ router.put(
 router.delete(
     '/projects/delete/:id',
     authenticateToken,
-    checkRole([ROLES.ADMIN]),
+    checkPermission(PERMISOS.ELIMINAR),
     projectController.deleteProject
 );
 

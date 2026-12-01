@@ -1,7 +1,5 @@
-const Project = require('../models/project.model');
-const User = require('../models/user.model');
-const UserProject = require('../models/userProject.model');
-const ROLES = require('../utils/constants');
+const { User, Project, UserProject } = require('../models/associations');
+const { ROLES } = require('../utils/constants');
 const crearError = require('../utils/errores');
 
 
@@ -25,14 +23,15 @@ const getOwnProject = async (id, adminId) => {
 // BUSCAR LOS PROYECTOS EN LOS QUE PARTICIPA UN USUARIO
 const getParticipantProjects = async (userId) => {
 
-    const participaciones = await UserProject.findAll({
-        where: { usuario_id: userId }
-    });
-
-    const ids = participaciones.map(p => p.proyecto_id);
-
+    // Se usa la relación muchos a muchos entre proyectos y usuarios
     return Project.findAll({
-        where: { id: ids }
+        include: {
+            model: User,
+            as: 'usuarios',
+            where: { id: userId },
+            attributes: [],
+            through: { attributes: [] }
+        }
     });
 };
 
@@ -224,11 +223,7 @@ exports.deleteProject = async (id, adminId) => {
 
     const project = await getOwnProject(id, adminId);
 
-    // Eliminar primero las relaciones usuario-proyecto
-    await UserProject.destroy({
-        where: { proyecto_id: id }
-    });
-
+    // La base de datos elimina en cascada las asignaciones de usuarios del proyecto
     await project.destroy();
 
     return {

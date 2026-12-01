@@ -1,5 +1,5 @@
 const User = require('../models/user.model');
-const UserProject = require('../models/userProject.model');
+const Role = require('../models/role.model');
 const bcrypt = require('bcryptjs');
 const crearError = require('../utils/errores');
 
@@ -28,12 +28,25 @@ const getOwnUser = async (id, adminId) => {
 };
 
 
+// VERIFICAR QUE EL ROL EXISTA
+const checkRoleExists = async (rol_id) => {
+
+    const role = await Role.findByPk(rol_id);
+
+    if (!role) {
+        throw crearError('El rol no existe', 400);
+    }
+};
+
+
 // CREAR USUARIO
 exports.createUser = async (nombre, email, password, rol_id, adminId) => {
 
     if (!nombre || !email || !password || !rol_id) {
         throw crearError('El nombre, email, password y rol_id son obligatorios', 400);
     }
+
+    await checkRoleExists(rol_id);
 
     const userExists = await User.findOne({ where: { email } });
 
@@ -60,6 +73,10 @@ exports.createUser = async (nombre, email, password, rol_id, adminId) => {
 exports.updateUser = async (id, nombre, email, rol_id, adminId) => {
 
     const user = await getOwnUser(id, adminId);
+
+    if (rol_id !== undefined) {
+        await checkRoleExists(rol_id);
+    }
 
     // Verificar si el nuevo email ya está siendo utilizado
     if (email && email !== user.email) {
@@ -107,11 +124,7 @@ exports.deleteUser = async (id, adminId) => {
 
     const user = await getOwnUser(id, adminId);
 
-    // Quitar primero al usuario de los proyectos donde participa
-    await UserProject.destroy({
-        where: { usuario_id: id }
-    });
-
+    // La base de datos quita en cascada al usuario de los proyectos donde participa
     await user.destroy();
 
     return { message: 'Usuario eliminado correctamente' };

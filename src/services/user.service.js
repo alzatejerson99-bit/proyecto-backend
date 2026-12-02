@@ -1,3 +1,4 @@
+const { Op } = require('sequelize');
 const User = require('../models/user.model');
 const Role = require('../models/role.model');
 const bcrypt = require('bcryptjs');
@@ -102,17 +103,23 @@ exports.updateUser = async (id, nombre, email, rol_id, adminId) => {
 
 
 // OBTENER LOS USUARIOS DEL ADMINISTRADOR
-exports.getAllUsersByAdministradorId = async (adminId, email) => {
+exports.getAllUsersByAdministradorId = async (adminId, nombre, email) => {
 
     const whereClause = { administrador_id: adminId };
 
+    // Filtros opcionales por coincidencia en el nombre o el correo
+    if (nombre) {
+        whereClause.nombre = { [Op.iLike]: `%${nombre}%` };
+    }
+
     if (email) {
-        whereClause.email = email;
+        whereClause.email = { [Op.iLike]: `%${email}%` };
     }
 
     const users = await User.findAll({
         where: whereClause,
-        attributes: { exclude: ['password'] }
+        attributes: { exclude: ['password'] },
+        order: [['id', 'ASC']]
     });
 
     return users;
@@ -126,8 +133,6 @@ exports.deleteUser = async (id, adminId) => {
 
     // La base de datos quita en cascada al usuario de los proyectos donde participa
     await user.destroy();
-
-    return { message: 'Usuario eliminado correctamente' };
 };
 
 
@@ -139,7 +144,8 @@ exports.getAllUsersByRolId = async (rol_id, adminId) => {
             rol_id,
             administrador_id: adminId
         },
-        attributes: { exclude: ['password'] }
+        attributes: { exclude: ['password'] },
+        order: [['id', 'ASC']]
     });
 
     return users;

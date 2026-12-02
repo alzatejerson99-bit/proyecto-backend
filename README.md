@@ -52,7 +52,7 @@ Todas las rutas, menos el login, necesitan el token en el header: `Authorization
 | Método | Ruta | Permiso | Descripción |
 |---|---|---|---|
 | POST | `/users/create` | Crear | Crea un usuario a cargo del administrador |
-| GET | `/users` | Visualizar | Lista los usuarios del administrador (se puede filtrar con `?email=`) |
+| GET | `/users` | Visualizar | Lista los usuarios del administrador (se puede filtrar con `?nombre=` y `?email=`) |
 | GET | `/users/rol/:id` | Visualizar | Lista los usuarios del administrador según el rol |
 | PUT | `/users/update/:id` | Actualizar | Actualiza un usuario |
 | DELETE | `/users/delete/:id` | Eliminar | Elimina un usuario |
@@ -85,3 +85,5 @@ Los permisos de cada rol están en la tabla `roles_permisos` y se guardan en el 
 ## Respuestas HTTP
 
 La API responde 200 cuando todo sale bien y 201 cuando se crea un registro. Si faltan datos o tienen un formato incorrecto responde 400, si no hay token o las credenciales son incorrectas responde 401, si el usuario no tiene permiso responde 403, si algo no existe responde 404 y si el registro ya existe (por ejemplo un email repetido) responde 409.
+
+Todas las respuestas traen un `message`. Las consultas además traen los datos en una propiedad con su nombre, por ejemplo `{ message, users }` o `{ message, projects }`.

@@ -63,14 +63,18 @@ exports.updateUser = async (req, res, next) => {
 // OBTENER USUARIOS DEL ADMINISTRADOR
 exports.getAllUsersByAdministradorId = async (req, res, next) => {
     try {
-        const { email } = req.query;
+        const { nombre, email } = req.query;
 
         const users = await userService.getAllUsersByAdministradorId(
             req.user.id,
+            nombre,
             email
         );
 
-        res.status(200).json(users);
+        res.status(200).json({
+            message: 'Usuarios consultados con éxito',
+            users
+        });
 
     } catch (err) {
         next(err);
@@ -83,9 +87,11 @@ exports.deleteUser = async (req, res, next) => {
     try {
         const { id } = req.params;
 
-        const result = await userService.deleteUser(id, req.user.id);
+        await userService.deleteUser(id, req.user.id);
 
-        res.status(200).json(result);
+        res.status(200).json({
+            message: 'Usuario eliminado con éxito'
+        });
 
     } catch (err) {
         next(err);
@@ -100,7 +106,10 @@ exports.getAllUsersByRolId = async (req, res, next) => {
 
         const users = await userService.getAllUsersByRolId(id, req.user.id);
 
-        res.status(200).json(users);
+        res.status(200).json({
+            message: 'Usuarios consultados con éxito',
+            users
+        });
 
     } catch (err) {
         next(err);

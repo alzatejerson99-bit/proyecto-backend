@@ -62,13 +62,13 @@ Todas las rutas, menos el login, necesitan el token en el header: `Authorization
 | Método | Ruta | Permiso | Descripción |
 |---|---|---|---|
 | POST | `/projects/create` | Crear | Crea un proyecto |
-| GET | `/projects` | Visualizar | El administrador ve sus proyectos y el usuario ve en los que participa |
-| GET | `/projects/:id` | Visualizar | Ver un proyecto (solo si lo administra o participa en él) |
+| GET | `/projects` | Visualizar | El administrador ve sus proyectos y el usuario ve en los que participa (se puede filtrar con `?nombre=`). Cada proyecto trae su administrador y el total de usuarios |
+| GET | `/projects/:id` | Visualizar | Ver un proyecto con su administrador y sus usuarios asignados (solo si lo administra o participa en él) |
 | GET | `/projects/user/:userId` | Visualizar | Proyectos de un usuario (los propios o los de un usuario a cargo) |
 | PUT | `/projects/update/:id` | Actualizar | Actualiza un proyecto propio |
 | DELETE | `/projects/delete/:id` | Eliminar | Elimina un proyecto propio |
-| POST | `/projects/assign` | Actualizar | Asigna un usuario a un proyecto propio |
-| DELETE | `/projects/remove-user` | Actualizar | Quita un usuario de un proyecto propio |
+| POST | `/projects/assign` | Actualizar | Asigna uno o varios usuarios a un proyecto propio. Recibe `{ proyecto_id, usuario_ids: [] }` |
+| DELETE | `/projects/remove-user` | Actualizar | Quita un usuario de un proyecto propio. Recibe `{ proyecto_id, usuario_id }` |
 
 ## Roles y permisos
 

@@ -1,6 +1,14 @@
+const { Op } = require('sequelize');
 const { User, Project, UserProject } = require('../models/associations');
 const { ROLES } = require('../utils/constants');
 const crearError = require('../utils/errores');
+
+
+// DATOS RELACIONADOS QUE SE CONSULTAN CON CADA PROYECTO
+const projectInclude = [
+    { model: User, as: 'administrador', attributes: ['id', 'nombre'] },
+    { model: User, as: 'usuarios', attributes: ['id', 'nombre', 'email'], through: { attributes: [] } }
+];
 
 
 // BUSCAR UN PROYECTO Y VERIFICAR QUE PERTENEZCA AL ADMINISTRADOR
@@ -20,18 +28,29 @@ const getOwnProject = async (id, adminId) => {
 };
 
 
-// BUSCAR LOS PROYECTOS EN LOS QUE PARTICIPA UN USUARIO
-const getParticipantProjects = async (userId) => {
+// OBTENER LOS ID DE LOS PROYECTOS EN LOS QUE PARTICIPA UN USUARIO
+const getParticipantProjectIds = async (userId) => {
 
-    // Se usa la relación muchos a muchos entre proyectos y usuarios
-    return Project.findAll({
-        include: {
-            model: User,
-            as: 'usuarios',
-            where: { id: userId },
-            attributes: [],
-            through: { attributes: [] }
-        }
+    const participaciones = await UserProject.findAll({
+        where: { usuario_id: userId }
+    });
+
+    return participaciones.map(p => p.proyecto_id);
+};
+
+
+// CONSULTAR PROYECTOS CON SU ADMINISTRADOR Y EL TOTAL DE USUARIOS ASIGNADOS
+const findProjects = async (where) => {
+
+    const projects = await Project.findAll({
+        where,
+        include: projectInclude,
+        order: [['id', 'ASC']]
+    });
+
+    return projects.map(project => {
+        const { usuarios, ...data } = project.toJSON();
+        return { ...data, total_usuarios: usuarios.length };
     });
 };
 
@@ -57,17 +76,24 @@ exports.createProject = async (data, adminId) => {
 
 
 // OBTENER LOS PROYECTOS DEL USUARIO QUE HACE LA PETICIÓN
-exports.getAllProjects = async (user) => {
+exports.getAllProjects = async (user, nombre) => {
+
+    const where = {};
 
     // El administrador ve los proyectos que administra
+    // y un usuario normal ve solo los proyectos en los que participa
     if (user.rol_id === ROLES.ADMIN) {
-        return Project.findAll({
-            where: { administrador_id: user.id }
-        });
+        where.administrador_id = user.id;
+    } else {
+        where.id = await getParticipantProjectIds(user.id);
     }
 
-    // Un usuario normal ve solo los proyectos en los que participa
-    return getParticipantProjects(user.id);
+    // Filtro opcional por nombre del proyecto
+    if (nombre) {
+        where.nombre = { [Op.iLike]: `%${nombre}%` };
+    }
+
+    return findProjects(where);
 };
 
 
@@ -89,33 +115,28 @@ exports.getProjectsByUserId = async (userId, requester) => {
         throw crearError('No tienes permiso para ver los proyectos de este usuario', 403);
     }
 
-    return getParticipantProjects(user.id);
+    const ids = await getParticipantProjectIds(user.id);
+
+    return findProjects({ id: ids });
 };
 
 
-// OBTENER UN PROYECTO POR ID
+// OBTENER UN PROYECTO POR ID CON SU ADMINISTRADOR Y SUS USUARIOS ASIGNADOS
 exports.getProjectById = async (id, userId) => {
 
-    const project = await Project.findByPk(id);
+    const project = await Project.findByPk(id, {
+        include: projectInclude
+    });
 
     if (!project) {
         throw crearError('Proyecto no encontrado', 404);
     }
 
-    // Si es el administrador responsable del proyecto puede verlo
-    if (project.administrador_id === userId) {
-        return project;
-    }
+    // Lo puede ver el administrador del proyecto o un usuario que participa en él
+    const isAdmin = project.administrador_id === userId;
+    const isParticipant = project.usuarios.some(u => u.id === userId);
 
-    // Si no es el administrador, verificar si participa en el proyecto
-    const userProject = await UserProject.findOne({
-        where: {
-            usuario_id: userId,
-            proyecto_id: id
-        }
-    });
-
-    if (!userProject) {
+    if (!isAdmin && !isParticipant) {
         throw crearError('No tienes acceso a este proyecto', 403);
     }
 
@@ -123,46 +144,48 @@ exports.getProjectById = async (id, userId) => {
 };
 
 
-// ASIGNAR UN USUARIO A UN PROYECTO
+// ASIGNAR UNO O VARIOS USUARIOS A UN PROYECTO
 exports.assignUsersToProject = async (data, adminId) => {
 
-    const { usuario_id, proyecto_id } = data;
+    const { proyecto_id, usuario_ids } = data;
 
-    if (!usuario_id || !proyecto_id) {
-        throw crearError('El usuario_id y el proyecto_id son obligatorios', 400);
+    if (!proyecto_id || !Array.isArray(usuario_ids) || usuario_ids.length === 0) {
+        throw crearError('El proyecto_id y la lista usuario_ids son obligatorios', 400);
     }
 
     await getOwnProject(proyecto_id, adminId);
 
-    const user = await User.findByPk(usuario_id);
+    // Se quitan los id repetidos
+    const ids = [...new Set(usuario_ids)];
 
-    if (!user) {
-        throw crearError('Usuario no encontrado', 404);
+    const users = await User.findAll({
+        where: { id: ids }
+    });
+
+    if (users.length !== ids.length) {
+        throw crearError('Uno o más usuarios no existen', 404);
     }
 
     // Solo se pueden asignar usuarios que el administrador tiene a cargo
-    if (user.administrador_id !== adminId) {
+    if (users.some(user => user.administrador_id !== adminId)) {
         throw crearError('Solo puedes asignar usuarios que tú administras', 403);
     }
 
-    // Verificar que el usuario no esté ya asignado
-    const userProjectExists = await UserProject.findOne({
+    // Verificar que ninguno esté ya asignado
+    const alreadyAssigned = await UserProject.count({
         where: {
-            usuario_id,
-            proyecto_id
+            proyecto_id,
+            usuario_id: ids
         }
     });
 
-    if (userProjectExists) {
-        throw crearError('El usuario ya está asignado a este proyecto', 409);
+    if (alreadyAssigned > 0) {
+        throw crearError('Uno o más usuarios ya están asignados a este proyecto', 409);
     }
 
-    const userProject = await UserProject.create({
-        usuario_id,
-        proyecto_id
-    });
-
-    return userProject;
+    await UserProject.bulkCreate(
+        ids.map(usuario_id => ({ usuario_id, proyecto_id }))
+    );
 };
 
 
@@ -189,10 +212,6 @@ exports.removeUserFromProject = async (data, adminId) => {
     }
 
     await userProject.destroy();
-
-    return {
-        message: 'Usuario eliminado del proyecto correctamente'
-    };
 };
 
 
@@ -225,8 +244,4 @@ exports.deleteProject = async (id, adminId) => {
 
     // La base de datos elimina en cascada las asignaciones de usuarios del proyecto
     await project.destroy();
-
-    return {
-        message: 'Proyecto eliminado correctamente'
-    };
 };

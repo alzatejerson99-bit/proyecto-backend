@@ -20,9 +20,14 @@ exports.createProject = async (req, res, next) => {
 // OBTENER LOS PROYECTOS DEL USUARIO
 exports.getAllProjects = async (req, res, next) => {
     try {
-        const projects = await projectService.getAllProjects(req.user);
+        const { nombre } = req.query;
 
-        res.status(200).json(projects);
+        const projects = await projectService.getAllProjects(req.user, nombre);
+
+        res.status(200).json({
+            message: 'Proyectos consultados con éxito',
+            projects
+        });
 
     } catch (err) {
         next(err);
@@ -37,7 +42,10 @@ exports.getProjectsByUserId = async (req, res, next) => {
 
         const projects = await projectService.getProjectsByUserId(userId, req.user);
 
-        res.status(200).json(projects);
+        res.status(200).json({
+            message: 'Proyectos consultados con éxito',
+            projects
+        });
 
     } catch (err) {
         next(err);
@@ -45,14 +53,13 @@ exports.getProjectsByUserId = async (req, res, next) => {
 };
 
 
-// ASIGNAR USUARIO A PROYECTO
+// ASIGNAR USUARIOS A PROYECTO
 exports.assignUsersToProject = async (req, res, next) => {
     try {
-        const result = await projectService.assignUsersToProject(req.body, req.user.id);
+        await projectService.assignUsersToProject(req.body, req.user.id);
 
         res.status(201).json({
-            message: 'Usuario asignado al proyecto con éxito',
-            result
+            message: 'Usuarios asignados al proyecto con éxito'
         });
 
     } catch (err) {
@@ -64,9 +71,11 @@ exports.assignUsersToProject = async (req, res, next) => {
 // ELIMINAR USUARIO DE UN PROYECTO
 exports.removeUserFromProject = async (req, res, next) => {
     try {
-        const result = await projectService.removeUserFromProject(req.body, req.user.id);
+        await projectService.removeUserFromProject(req.body, req.user.id);
 
-        res.status(200).json(result);
+        res.status(200).json({
+            message: 'Usuario retirado del proyecto con éxito'
+        });
 
     } catch (err) {
         next(err);
@@ -97,9 +106,11 @@ exports.deleteProject = async (req, res, next) => {
     try {
         const { id } = req.params;
 
-        const result = await projectService.deleteProject(id, req.user.id);
+        await projectService.deleteProject(id, req.user.id);
 
-        res.status(200).json(result);
+        res.status(200).json({
+            message: 'Proyecto eliminado con éxito'
+        });
 
     } catch (err) {
         next(err);
@@ -114,7 +125,10 @@ exports.getProjectById = async (req, res, next) => {
 
         const project = await projectService.getProjectById(id, req.user.id);
 
-        res.status(200).json(project);
+        res.status(200).json({
+            message: 'Proyecto consultado con éxito',
+            project
+        });
 
     } catch (err) {
         next(err);
